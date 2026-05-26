@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Personal English Corpus</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div id="app">
+  <!-- Sidebar -->
+  <aside id="sidebar">
+    <div class="logo">📚 My English Corpus</div>
+    <nav>
+      <a href="#" data-tab="corpus" class="nav-item active">📖 Corpus</a>
+      <a href="#" data-tab="generate" class="nav-item">✨ Generate</a>
+      <a href="#" data-tab="practice" class="nav-item">🎧 Practice</a>
+      <a href="#" data-tab="search" class="nav-item">🔍 Search</a>
+    </nav>
+    <div class="topic-section">
+      <div class="topic-header">
+        <h3>Topics</h3>
+        <button id="btn-new-topic" class="btn-sm">+ New</button>
+      </div>
+      <ul id="topic-list"></ul>
+    </div>
+    <div class="stats-section" id="stats-bar">
+      <small>Loading stats...</small>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main id="main">
+    <!-- Corpus Tab -->
+    <section id="tab-corpus" class="tab-content active">
+      <div class="tab-header">
+        <h2 id="corpus-title">All Sentences</h2>
+        <div class="tab-actions">
+          <button id="btn-add-sentence" class="btn">+ Add Sentence</button>
+        </div>
+      </div>
+      <div id="sentence-list" class="sentence-list"></div>
+    </section>
+
+    <!-- Generate Tab -->
+    <section id="tab-generate" class="tab-content">
+      <div class="tab-header"><h2>Generate Sentences</h2></div>
+      <div class="generate-form">
+        <label>Paste source material (Chinese or English)</label>
+        <textarea id="gen-source" rows="6" placeholder="Paste your text here... e.g. Whale Robot teaches children programming through hands-on assembly."></textarea>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Target Topic</label>
+            <select id="gen-topic"></select>
+          </div>
+          <div class="form-group">
+            <label>Mode</label>
+            <select id="gen-mode">
+              <option value="paraphrase">Strategy A: Paraphrase (4 variants)</option>
+              <option value="template">Strategy B: Template Transform</option>
+            </select>
+          </div>
+          <div class="form-group" id="gen-pattern-group" style="display:none">
+            <label>Pattern</label>
+            <select id="gen-pattern"></select>
+          </div>
+        </div>
+
+        <button id="btn-generate" class="btn btn-primary">Generate</button>
+        <span id="gen-status"></span>
+      </div>
+
+      <div id="gen-results" class="gen-results"></div>
+    </section>
+
+    <!-- Practice Tab -->
+    <section id="tab-practice" class="tab-content">
+      <div class="tab-header"><h2>Practice</h2></div>
+      <div class="practice-setup">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Mode</label>
+            <select id="practice-mode">
+              <option value="read">📖 Read Along</option>
+              <option value="shadow">🎙️ Shadow</option>
+              <option value="dictation">✍️ Dictation</option>
+              <option value="flashcard">🃏 Flashcard</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Topic (empty = all)</label>
+            <select id="practice-topic">
+              <option value="">All Topics</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Count</label>
+            <input type="number" id="practice-count" value="10" min="1" max="50">
+          </div>
+        </div>
+        <button id="btn-practice-start" class="btn btn-primary">Start Practice</button>
+      </div>
+      <div id="practice-area" class="practice-area"></div>
+    </section>
+
+    <!-- Search Tab -->
+    <section id="tab-search" class="tab-content">
+      <div class="tab-header"><h2>Search</h2></div>
+      <div class="search-bar">
+        <input type="text" id="search-input" placeholder="Search your corpus...">
+        <button id="btn-search" class="btn btn-primary">Search</button>
+      </div>
+      <div id="search-results" class="sentence-list"></div>
+    </section>
+  </main>
+</div>
+
+<!-- Modal: Add Sentence -->
+<div id="modal-add" class="modal" style="display:none">
+  <div class="modal-content">
+    <h3>Add Sentence</h3>
+    <label>English Sentence</label>
+    <textarea id="add-text-en" rows="3" placeholder="Enter English sentence..."></textarea>
+    <label>Original text (optional)</label>
+    <input type="text" id="add-text-original" placeholder="Chinese or source text">
+    <label>Topic</label>
+    <select id="add-topic"></select>
+    <div class="modal-actions">
+      <button id="btn-add-confirm" class="btn btn-primary">Add</button>
+      <button id="btn-add-cancel" class="btn">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: New Topic -->
+<div id="modal-topic" class="modal" style="display:none">
+  <div class="modal-content">
+    <h3>New Topic</h3>
+    <label>Topic Name</label>
+    <input type="text" id="topic-name" placeholder="e.g. Jetson Nano Debugging">
+    <label>Description (optional)</label>
+    <input type="text" id="topic-desc" placeholder="Brief description">
+    <div class="modal-actions">
+      <button id="btn-topic-confirm" class="btn btn-primary">Create</button>
+      <button id="btn-topic-cancel" class="btn">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
