@@ -302,8 +302,10 @@ const app = createApp({
       searchResults.value = r.sentences || [];
     }
 
-    // ── Audio player state ──
-    const playingAudio = ref(null);
+    function renderSentence(text) {
+      if (!text) return '';
+      return text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    }
 
     function playAudio(sid) {
       if (playingAudio.value) {
@@ -349,6 +351,7 @@ const app = createApp({
       startPractice, nextPractice, checkDictation, rateFlashcard,
       doSearch,
       playAudio, playingAudio,
+      renderSentence,
     };
   },
 });

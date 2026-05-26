@@ -161,10 +161,11 @@ textarea { resize: vertical; line-height: 1.6; }
 .gen-check input { width: 20px; height: 20px; cursor: pointer; }
 .gen-text { flex: 1; }
 .gen-en {
-  font-size: 15px; line-height: 1.7; font-family: 'Consolas', 'Courier New', monospace;
-  padding: 10px 14px; background: #f8fafc; border-radius: 6px; border: 1px solid #e2e8f0;
+  font-size: 15px; line-height: 1.7; padding: 10px 14px;
+  background: #f8fafc; border-radius: 6px; border: 1px solid #e2e8f0;
   white-space: pre-wrap;
 }
+.gen-en strong { color: #1e40af; }
 .gen-meta { font-size: 12px; color: var(--text-secondary); }
 
 /* ── Practice ── */
@@ -184,11 +185,11 @@ textarea { resize: vertical; line-height: 1.6; }
   box-shadow: var(--shadow);
 }
 .practice-sentence {
-  font-size: 22px; font-weight: 600; line-height: 1.8; margin-bottom: 24px;
-  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 22px; font-weight: 400; line-height: 1.8; margin-bottom: 24px;
   padding: 16px 24px; background: #f8fafc; border-radius: 8px;
   border: 1px solid #e2e8f0; white-space: pre-wrap;
 }
+.practice-sentence strong { color: #1e40af; font-weight: 700; }
 .practice-hint { font-size: 20px; color: var(--text-secondary); margin-bottom: 20px; }
 .practice-audio { margin-bottom: 20px; }
 .practice-controls { display: flex; justify-content: center; gap: 16px; margin-top: 24px; flex-wrap: wrap; }
@@ -203,10 +204,11 @@ textarea { resize: vertical; line-height: 1.6; }
 
 .flashcard-hint { font-size: 22px; color: var(--text-secondary); margin-bottom: 20px; }
 .flashcard-answer {
-  font-size: 22px; font-weight: 600; margin-bottom: 20px; padding: 20px;
+  font-size: 22px; margin-bottom: 20px; padding: 20px;
   background: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0;
-  font-family: 'Consolas', 'Courier New', monospace; white-space: pre-wrap;
+  white-space: pre-wrap;
 }
+.flashcard-answer strong { color: #1e40af; font-weight: 700; }
 .flashcard-rating { display: flex; justify-content: center; gap: 10px; align-items: center; }
 
 /* ── Search ── */
@@ -242,7 +244,8 @@ textarea { resize: vertical; line-height: 1.6; }
 .text-muted { color: var(--text-secondary); }
 
 .sentence-en {
-  white-space: pre-wrap; font-family: 'Consolas', 'Courier New', monospace;
-  font-size: 15px; line-height: 1.7; padding: 12px 16px;
-  background: #f8fafc; border-radius: 6px; border: 1px solid #e2e8f0;
+  white-space: pre-wrap; font-size: 15px; line-height: 1.7;
+  padding: 12px 16px; background: #f8fafc; border-radius: 6px;
+  border: 1px solid #e2e8f0;
 }
+.sentence-en strong { color: #1e40af; }
