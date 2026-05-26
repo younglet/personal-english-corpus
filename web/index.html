@@ -139,7 +139,7 @@
             <input type="checkbox" v-model="genSelected[i]">
           </label>
           <div class="gen-text">
-            <div class="gen-en">{{ s.text_en }}</div>
+            <div class="gen-en" v-html="renderAnnotated(s.text_annotated || s.text_en)"></div>
             <div class="gen-meta">{{ s.source_type }}</div>
           </div>
         </div>
@@ -182,7 +182,7 @@
         <div class="practice-card">
           <!-- Read Mode -->
           <template v-if="practiceMode === 'read'">
-            <div class="practice-sentence">{{ currentPractice.text_en }}</div>
+            <div class="practice-sentence" v-html="renderAnnotated(currentPractice.text_annotated || currentPractice.text_en)"></div>
             <audio v-if="currentPractice.audio_path"
               :src="'/api/tts/audio/' + currentPractice.id"
               controls autoplay class="practice-audio"></audio>
@@ -191,7 +191,7 @@
 
           <!-- Shadow Mode -->
           <template v-if="practiceMode === 'shadow'">
-            <div class="practice-sentence" v-if="shadowReveal">{{ currentPractice.text_en }}</div>
+            <div class="practice-sentence" v-if="shadowReveal" v-html="renderAnnotated(currentPractice.text_annotated || currentPractice.text_en)"></div>
             <audio v-if="currentPractice.audio_path"
               :src="'/api/tts/audio/' + currentPractice.id"
               ref="shadowAudio" class="practice-audio"></audio>
@@ -213,7 +213,7 @@
           <!-- Flashcard Mode -->
           <template v-if="practiceMode === 'flashcard'">
             <div class="flashcard-hint">{{ currentPractice.text_original || 'Topic: ' + getTopicName(currentPractice.topic_id) }}</div>
-            <div v-if="flashReveal" class="flashcard-answer">{{ currentPractice.text_en }}</div>
+            <div v-if="flashReveal" class="flashcard-answer" v-html="renderAnnotated(currentPractice.text_annotated || currentPractice.text_en)"></div>
             <div class="flashcard-rating" v-if="flashReveal">
               <span>How well?</span>
               <button v-for="r in [1,2,3,4]" :key="r" class="btn-sm" @click="rateFlashcard(r)">{{ r }}⭐</button>
@@ -240,7 +240,7 @@
       <div v-if="searchResults.length > 0" class="sentence-list">
         <div v-for="s in searchResults" :key="s.id" class="sentence-card">
           <div class="sentence-body">
-            <div class="sentence-en">{{ s.text_en }}</div>
+            <div class="sentence-en" v-html="renderAnnotated(s.text_annotated || s.text_en)"></div>
             <div class="sentence-meta">
               <span class="tag">{{ s.source_type }}</span>
               <span>{{ getTopicName(s.topic_id) }}</span>

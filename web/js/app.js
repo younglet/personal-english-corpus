@@ -302,6 +302,16 @@ const app = createApp({
       searchResults.value = r.sentences || [];
     }
 
+    // ── Annotated text renderer ──
+    function renderAnnotated(text) {
+      if (!text) return '';
+      return text
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/₍([a-z])₎/g, '<sup>$1</sup>')
+        .replace(/‿/g, '<span class="lk">‿</span>')
+        .replace(/\//g, '<span class="ps"> | </span>');
+    }
+
     // ── Init ──
     onMounted(async () => {
       await loadTopics();
@@ -330,6 +340,7 @@ const app = createApp({
       generateTts, addSentence, deleteSentence, createTopic,
       startPractice, nextPractice, checkDictation, rateFlashcard,
       doSearch,
+      renderAnnotated,
     };
   },
 });

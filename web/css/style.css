@@ -215,3 +215,9 @@ textarea { resize: vertical; line-height: 1.6; }
 .modal-actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 24px; }
 
 .text-muted { color: var(--text-secondary); }
+
+/* ── Annotation marks ── */
+.sentence-en strong { color: #1e40af; font-weight: 700; }
+.sentence-en sup { font-size: 0.7em; color: #ef4444; vertical-align: super; }
+.lk { color: #22c55e; font-size: 0.85em; }
+.ps { color: #9ca3af; }
