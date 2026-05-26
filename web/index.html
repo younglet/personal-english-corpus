@@ -65,8 +65,8 @@
           </div>
         </div>
         <div class="sentence-actions">
-          <audio v-if="s.audio_path" controls :src="'/api/tts/audio/' + s.id" class="mini-audio"></audio>
-          <button v-else class="btn-sm" @click="generateTts(s.id)">🔊</button>
+          <button v-if="s.audio_path" class="play-btn play-green" @click="playAudio(s.id)">▶</button>
+          <button v-else class="play-btn play-blue" @click="generateTts(s.id)">🔊</button>
           <button class="btn-sm btn-danger" @click="deleteSentence(s.id)">🗑</button>
         </div>
       </div>
@@ -139,7 +139,7 @@
             <input type="checkbox" v-model="genSelected[i]">
           </label>
           <div class="gen-text">
-            <div class="gen-en" v-html="renderAnnotated(s.text_annotated || s.text_en)"></div>
+            <div class="gen-en">{{ s.text_annotated || s.text_en }}</div>
             <div class="gen-meta">{{ s.source_type }}</div>
           </div>
         </div>
@@ -182,27 +182,21 @@
         <div class="practice-card">
           <!-- Read Mode -->
           <template v-if="practiceMode === 'read'">
-            <div class="practice-sentence" v-html="renderAnnotated(currentPractice.text_annotated || currentPractice.text_en)"></div>
-            <audio v-if="currentPractice.audio_path"
-              :src="'/api/tts/audio/' + currentPractice.id"
-              controls autoplay class="practice-audio"></audio>
+            <div class="practice-sentence">{{ currentPractice.text_annotated || currentPractice.text_en }}</div>
+            <button v-if="currentPractice.audio_path" class="play-btn play-green btn-lg" @click="playAudio(currentPractice.id)">▶ Play</button>
             <p v-else class="text-muted">No audio — generate TTS first</p>
           </template>
 
           <!-- Shadow Mode -->
           <template v-if="practiceMode === 'shadow'">
-            <div class="practice-sentence" v-if="shadowReveal" v-html="renderAnnotated(currentPractice.text_annotated || currentPractice.text_en)"></div>
-            <audio v-if="currentPractice.audio_path"
-              :src="'/api/tts/audio/' + currentPractice.id"
-              ref="shadowAudio" class="practice-audio"></audio>
+            <div class="practice-sentence" v-if="shadowReveal">{{ currentPractice.text_annotated || currentPractice.text_en }}</div>
+            <button v-if="currentPractice.audio_path" class="play-btn play-green btn-lg" @click="playAudio(currentPractice.id)">▶ Play</button>
             <div class="practice-hint" v-if="!shadowReveal">Listen and repeat...</div>
           </template>
 
           <!-- Dictation Mode -->
           <template v-if="practiceMode === 'dictation'">
-            <audio v-if="currentPractice.audio_path"
-              :src="'/api/tts/audio/' + currentPractice.id"
-              ref="dictAudio" class="practice-audio"></audio>
+            <button v-if="currentPractice.audio_path" class="play-btn play-green btn-lg" @click="playAudio(currentPractice.id)">▶ Play</button>
             <input v-model="dictInput" class="dict-input"
               placeholder="Type what you hear..." @keyup.enter="checkDictation">
             <div v-if="dictResult" :class="['dict-result', dictResult.ok ? 'correct' : 'wrong']">
@@ -213,7 +207,7 @@
           <!-- Flashcard Mode -->
           <template v-if="practiceMode === 'flashcard'">
             <div class="flashcard-hint">{{ currentPractice.text_original || 'Topic: ' + getTopicName(currentPractice.topic_id) }}</div>
-            <div v-if="flashReveal" class="flashcard-answer" v-html="renderAnnotated(currentPractice.text_annotated || currentPractice.text_en)"></div>
+            <div v-if="flashReveal" class="flashcard-answer">{{ currentPractice.text_annotated || currentPractice.text_en }}</div>
             <div class="flashcard-rating" v-if="flashReveal">
               <span>How well?</span>
               <button v-for="r in [1,2,3,4]" :key="r" class="btn-sm" @click="rateFlashcard(r)">{{ r }}⭐</button>
@@ -240,13 +234,14 @@
       <div v-if="searchResults.length > 0" class="sentence-list">
         <div v-for="s in searchResults" :key="s.id" class="sentence-card">
           <div class="sentence-body">
-            <div class="sentence-en" v-html="renderAnnotated(s.text_annotated || s.text_en)"></div>
+            <div class="sentence-en">{{ s.text_annotated || s.text_en }}</div>
             <div class="sentence-meta">
               <span class="tag">{{ s.source_type }}</span>
               <span>{{ getTopicName(s.topic_id) }}</span>
             </div>
           </div>
-          <audio v-if="s.audio_path" controls :src="'/api/tts/audio/' + s.id" class="mini-audio"></audio>
+          <button v-if="s.audio_path" class="play-btn play-green" @click="playAudio(s.id)">▶</button>
+          <button v-else class="play-btn play-blue" @click="generateTts(s.id)">🔊</button>
         </div>
       </div>
       <div v-else-if="searchQuery && searchResults.length === 0" class="empty-state">

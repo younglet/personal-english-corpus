@@ -302,14 +302,22 @@ const app = createApp({
       searchResults.value = r.sentences || [];
     }
 
-    // ── Annotated text renderer ──
-    function renderAnnotated(text) {
-      if (!text) return '';
-      return text
-        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-        .replace(/₍([a-z])₎/g, '<sup>$1</sup>')
-        .replace(/‿/g, '<span class="lk">‿</span>')
-        .replace(/\//g, '<span class="ps"> | </span>');
+    // ── Audio player state ──
+    const playingAudio = ref(null);
+
+    function playAudio(sid) {
+      if (playingAudio.value) {
+        playingAudio.value.pause();
+        if (playingAudio.value.dataset.sid === sid) {
+          playingAudio.value = null;
+          return;
+        }
+      }
+      const audio = new Audio(`/api/tts/audio/${sid}`);
+      audio.dataset.sid = sid;
+      audio.onended = () => { playingAudio.value = null; };
+      audio.play();
+      playingAudio.value = audio;
     }
 
     // ── Init ──
@@ -340,7 +348,7 @@ const app = createApp({
       generateTts, addSentence, deleteSentence, createTopic,
       startPractice, nextPractice, checkDictation, rateFlashcard,
       doSearch,
-      renderAnnotated,
+      playAudio, playingAudio,
     };
   },
 });
