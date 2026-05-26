@@ -50,8 +50,8 @@ const API = {
 
   // Generate
   generate: {
-    paraphrase: (text, topicId) => API.post('/api/generate/paraphrase', { text, topic_id: topicId, source_text: text }),
-    template: (text, topicId, pattern) => API.post('/api/generate/template', { text, topic_id: topicId, pattern, source_text: text }),
+    paraphrase: (text, topicId) => API.post('/api/generate/paraphrase', { text, topic_id: topicId || null, source_text: text }),
+    template: (text, topicId, pattern) => API.post('/api/generate/template', { text, topic_id: topicId || null, pattern, source_text: text }),
     patterns: () => API.get('/api/generate/patterns'),
   },
 

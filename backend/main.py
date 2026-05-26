@@ -162,11 +162,19 @@ def toggle_sentence(sentence_id: str):
 def generate_paraphrase(body: GenerateParaphraseRequest):
     if not gen:
         raise HTTPException(400, "LLM not configured. Set OPENAI_API_KEY.")
-    topic = storage.topic_get(body.topic_id)
-    topic_name = topic["name"] if topic else ""
+    topic_name = ""
+    if body.topic_id:
+        topic = storage.topic_get(body.topic_id)
+        topic_name = topic["name"] if topic else ""
     variants = gen.generate_paraphrase(body.text, topic_name)
+    # Auto-analyze all generated text for topic suggestions
+    all_text = " ".join(v["text_en"] for v in variants) + " " + body.text
+    all_text = all_text[:500]
+    existing = storage.topic_list()
+    suggestion = suggest_topic(all_text, existing)
     return GenerateResult(
-        sentences=[GeneratedSentence(**v) for v in variants]
+        sentences=[GeneratedSentence(**v) for v in variants],
+        topic_suggestion=suggestion,
     )
 
 
@@ -174,10 +182,19 @@ def generate_paraphrase(body: GenerateParaphraseRequest):
 def generate_template(body: GenerateTemplateRequest):
     if not gen:
         raise HTTPException(400, "LLM not configured. Set OPENAI_API_KEY.")
-    topic = storage.topic_get(body.topic_id)
-    topic_name = topic["name"] if topic else ""
+    topic_name = ""
+    if body.topic_id:
+        topic = storage.topic_get(body.topic_id)
+        topic_name = topic["name"] if topic else ""
     result = gen.generate_template(body.text, body.pattern, topic_name)
-    return GenerateResult(sentences=[GeneratedSentence(**result)])
+    all_text = result["text_en"] + " " + body.text
+    all_text = all_text[:500]
+    existing = storage.topic_list()
+    suggestion = suggest_topic(all_text, existing)
+    return GenerateResult(
+        sentences=[GeneratedSentence(**result)],
+        topic_suggestion=suggestion,
+    )
 
 
 @app.get("/api/generate/patterns")

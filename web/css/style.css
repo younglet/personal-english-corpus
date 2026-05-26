@@ -202,6 +202,7 @@ textarea { resize: vertical; }
 .gen-result-card.selected { border-color: var(--accent); background: #eff6ff; }
 .gen-result-text { flex: 1; font-size: 15px; }
 .gen-result-checkbox { width: 20px; height: 20px; cursor: pointer; }
+.gen-topic-select { width: 160px; flex-shrink: 0; }
 
 /* ── Practice ── */
 

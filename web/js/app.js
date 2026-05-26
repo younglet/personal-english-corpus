@@ -79,7 +79,7 @@ function renderTopicList() {
 
 function updateTopicSelects() {
   const options = state.topics.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
-  ['gen-topic', 'add-topic', 'practice-topic'].forEach(id => {
+  ['add-topic', 'practice-topic'].forEach(id => {
     const sel = document.getElementById(id);
     if (sel) sel.innerHTML = options;
   });
@@ -223,9 +223,8 @@ document.getElementById('gen-mode')?.addEventListener('change', (e) => {
 
 document.getElementById('btn-generate')?.addEventListener('click', async () => {
   const text = document.getElementById('gen-source').value.trim();
-  const topicId = document.getElementById('gen-topic').value;
   const mode = document.getElementById('gen-mode').value;
-  if (!text || !topicId) return alert('Enter text and select a topic.');
+  if (!text) return alert('Enter text to generate from.');
 
   document.getElementById('gen-status').textContent = 'Generating...';
   document.getElementById('btn-generate').disabled = true;
@@ -233,13 +232,14 @@ document.getElementById('btn-generate')?.addEventListener('click', async () => {
   try {
     let result;
     if (mode === 'paraphrase') {
-      result = await API.generate.paraphrase(text, topicId);
+      result = await API.generate.paraphrase(text, '');
     } else {
       const pattern = document.getElementById('gen-pattern').value;
-      result = await API.generate.template(text, topicId, pattern);
+      result = await API.generate.template(text, '', pattern);
     }
     state.generatedSentences = result.sentences;
-    renderGenResults(result.sentences);
+    state.topicSuggestion = result.topic_suggestion;
+    renderGenResults(result.sentences, result.topic_suggestion);
     document.getElementById('gen-status').textContent = `Done! ${result.sentences.length} sentences.`;
   } catch (e) {
     document.getElementById('gen-status').textContent = 'Failed: ' + e.message;
@@ -247,31 +247,79 @@ document.getElementById('btn-generate')?.addEventListener('click', async () => {
   document.getElementById('btn-generate').disabled = false;
 });
 
-function renderGenResults(sentences) {
+function renderGenResults(sentences, suggestion) {
   const container = document.getElementById('gen-results');
+  const topicOptions = state.topics.map(t =>
+    `<option value="${t.id}" ${suggestion && suggestion.matched_topic_id === t.id ? 'selected' : ''}>${t.name}</option>`
+  ).join('');
+
+  const suggestedId = suggestion?.matched_topic_id || '';
+  const newTopicName = suggestion?.suggested_topic_name || 'new-topic';
+  const keywords = suggestion?.keywords?.join(', ') || '';
+
+  let suggestionHtml = '';
+  if (suggestion) {
+    if (suggestion.matched_topic_id && suggestion.match_confidence >= 0.3) {
+      const tname = state.topics.find(t => t.id === suggestion.matched_topic_id)?.name || suggestion.matched_topic_id;
+      suggestionHtml = `
+        <div style="background:#eff6ff;padding:12px;border-radius:8px;margin-bottom:16px;font-size:14px">
+          💡 <strong>Suggested topic:</strong> ${escHtml(tname)} (confidence: ${Math.round(suggestion.match_confidence*100)}%)
+          &nbsp;| keywords: ${escHtml(keywords)}
+          <button class="btn-sm" onclick="createTopicFromSuggestion('${escHtml(newTopicName)}')" style="margin-left:8px">+ Create "${escHtml(newTopicName)}"</button>
+        </div>`;
+    } else {
+      suggestionHtml = `
+        <div style="background:#fffbeb;padding:12px;border-radius:8px;margin-bottom:16px;font-size:14px">
+          🆕 <strong>New topic suggested:</strong> ${escHtml(newTopicName)}
+          &nbsp;| keywords: ${escHtml(keywords)}
+          <button class="btn-sm btn-primary" onclick="createTopicFromSuggestion('${escHtml(newTopicName)}')">+ Create This Topic</button>
+        </div>`;
+    }
+  }
+
   container.innerHTML = `
+    ${suggestionHtml}
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
       <h3>Generated Sentences</h3>
       <div>
+        <select id="batch-topic" style="width:auto;display:inline;margin-right:8px">
+          <option value="">Batch assign topic...</option>
+          ${topicOptions}
+        </select>
         <button class="btn-sm" onclick="selectAllGen(true)">Select All</button>
         <button class="btn-sm" onclick="selectAllGen(false)">Deselect All</button>
-        <button class="btn btn-primary btn-sm" onclick="saveGenToCorpus()">Save Selected to Corpus</button>
+        <button class="btn btn-primary btn-sm" onclick="saveGenToCorpus()">Save Selected</button>
       </div>
     </div>
   ` + sentences.map((s, i) => `
-    <div class="gen-result-card" id="gen-${i}" onclick="toggleGenCard(${i})">
-      <input type="checkbox" class="gen-result-checkbox" checked id="gen-cb-${i}" onclick="event.stopPropagation()">
+    <div class="gen-result-card selected" id="gen-${i}">
+      <input type="checkbox" class="gen-result-checkbox" checked id="gen-cb-${i}" onclick="event.stopPropagation();toggleGenSelection(${i})">
       <div class="gen-result-text">
         <div style="font-size:15px">${escHtml(s.text_en)}</div>
-        <div style="font-size:12px;color:var(--text-secondary);margin-top:4px">${s.source_type}</div>
+        <div style="font-size:12px;color:var(--text-secondary);margin-top:4px">
+          ${s.source_type}
+        </div>
       </div>
+      <select class="gen-topic-select" id="gen-topic-${i}" style="width:160px">
+        ${topicOptions}
+      </select>
     </div>
   `).join('');
+
+  // Listen for batch topic change
+  document.getElementById('batch-topic')?.addEventListener('change', (e) => {
+    const val = e.target.value;
+    if (!val) return;
+    sentences.forEach((_, i) => {
+      const sel = document.getElementById(`gen-topic-${i}`);
+      if (sel) sel.value = val;
+    });
+    e.target.value = '';
+  });
 }
 
-function toggleGenCard(i) {
+function toggleGenSelection(i) {
   const cb = document.getElementById(`gen-cb-${i}`);
-  cb.checked = !cb.checked;
   document.getElementById(`gen-${i}`).classList.toggle('selected', cb.checked);
 }
 
@@ -282,26 +330,38 @@ function selectAllGen(val) {
   });
 }
 
+async function createTopicFromSuggestion(name) {
+  try {
+    const t = await API.topics.create(name, '');
+    await loadTopics();
+    // Re-render with new topic selected
+    if (state.generatedSentences.length) {
+      renderGenResults(state.generatedSentences, {...state.topicSuggestion, matched_topic_id: t.id, match_confidence: 1.0});
+    }
+  } catch (e) { alert('Failed to create topic: ' + e.message); }
+}
+
 async function saveGenToCorpus() {
-  const topicId = document.getElementById('gen-topic').value;
-  const selected = state.generatedSentences.filter((_, i) =>
-    document.getElementById(`gen-cb-${i}`).checked
-  );
+  const selected = [];
+  state.generatedSentences.forEach((s, i) => {
+    if (document.getElementById(`gen-cb-${i}`).checked) {
+      const topicId = document.getElementById(`gen-topic-${i}`).value;
+      if (!topicId) return alert(`Select a topic for: "${s.text_en.substring(0, 40)}..."`);
+      selected.push({
+        topic_id: topicId,
+        text_en: s.text_en,
+        text_annotated: s.text_annotated || '',
+        source_type: s.source_type,
+      });
+    }
+  });
+
   if (!selected.length) return alert('Select at least one sentence.');
 
-  const data = selected.map(s => ({
-    topic_id: topicId,
-    text_en: s.text_en,
-    text_annotated: s.text_annotated || '',
-    source_type: s.source_type,
-  }));
-
   try {
-    await API.sentences.batchCreate(data);
-    document.getElementById('gen-results').innerHTML = '<p style="color:var(--success)">Saved to corpus!</p>';
-    state.currentTopic = topicId;
+    await API.sentences.batchCreate(selected);
+    document.getElementById('gen-results').innerHTML = '<p style="color:var(--success);font-size:18px;text-align:center;padding:40px">Saved to corpus!</p>';
     loadTopics();
-    loadCorpus(topicId);
   } catch (e) { alert('Failed: ' + e.message); }
 }
 

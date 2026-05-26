@@ -82,13 +82,13 @@ class SentenceBatchAdd(BaseModel):
 
 class GenerateParaphraseRequest(BaseModel):
     text: str
-    topic_id: str
+    topic_id: Optional[str] = None
     source_text: str = ""
 
 
 class GenerateTemplateRequest(BaseModel):
     text: str
-    topic_id: str
+    topic_id: Optional[str] = None
     pattern: str  # question, conditional, etc.
     source_text: str = ""
 
@@ -101,6 +101,7 @@ class GeneratedSentence(BaseModel):
 
 class GenerateResult(BaseModel):
     sentences: List[GeneratedSentence]
+    topic_suggestion: Optional[dict] = None
 
 
 # ── TTS ──
