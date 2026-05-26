@@ -169,7 +169,6 @@ def generate_paraphrase(body: GenerateParaphraseRequest):
     variants = gen.generate_paraphrase(body.text, topic_name)
     # Auto-analyze all generated text for topic suggestions
     all_text = " ".join(v["text_en"] for v in variants) + " " + body.text
-    all_text = all_text[:500]
     existing = storage.topic_list()
     suggestion = suggest_topic(all_text, existing)
     return GenerateResult(
@@ -188,7 +187,6 @@ def generate_template(body: GenerateTemplateRequest):
         topic_name = topic["name"] if topic else ""
     result = gen.generate_template(body.text, body.pattern, topic_name)
     all_text = result["text_en"] + " " + body.text
-    all_text = all_text[:500]
     existing = storage.topic_list()
     suggestion = suggest_topic(all_text, existing)
     return GenerateResult(

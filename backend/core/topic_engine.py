@@ -62,36 +62,48 @@ def extract_keywords(text: str, top_n: int = 5) -> list[str]:
 
 
 def suggest_topic(text: str, existing_topics: list[dict]) -> dict:
-    """Analyze text and suggest which topic it belongs to, or if a new topic is needed."""
-    keywords = extract_keywords(text)
+    """Analyze text and suggest matching topics + new topic options."""
+    keywords = extract_keywords(text, top_n=8)
+
+    result = {
+        "keywords": keywords,
+        "matched_topics": [],    # [{id, name, score}]
+        "suggested_new": [],     # ["name1", "name2"]
+    }
 
     if not keywords:
-        return {
-            "keywords": [],
-            "suggested_topic_name": "general",
-            "matched_topic_id": None,
-            "match_confidence": 0.0,
-        }
+        result["suggested_new"] = ["general"]
+        return result
 
-    # Try to match with existing topics
-    best_match = None
-    best_score = 0.0
-
+    # Score all existing topics
+    scored = []
     for topic in existing_topics:
         topic_kw = set(topic.get("keywords", []))
         if not topic_kw:
             continue
         match_kw = topic_kw & set(keywords)
         score = len(match_kw) / max(len(topic_kw), 1)
-        if score > best_score and score >= 0.3:
-            best_score = score
-            best_match = topic["id"]
+        if score >= 0.15:
+            scored.append({"id": topic["id"], "name": topic["name"], "score": round(score, 2)})
 
-    suggested_name = " ".join(keywords[:2]).title().replace(" ", "-")
+    scored.sort(key=lambda x: -x["score"])
+    result["matched_topics"] = scored[:5]
 
-    return {
-        "keywords": keywords,
-        "suggested_topic_name": suggested_name,
-        "matched_topic_id": best_match,
-        "match_confidence": round(best_score, 2),
-    }
+    # Generate new topic name suggestions (2-3 variants)
+    names = []
+    if len(keywords) >= 2:
+        names.append(" ".join(keywords[:2]).title().replace(" ", "-"))
+    if len(keywords) >= 1:
+        names.append(keywords[0].title().replace(" ", "-"))
+    if len(keywords) >= 3:
+        names.append(" ".join(keywords[1:3]).title().replace(" ", "-"))
+    # Deduplicate
+    seen = set()
+    unique = []
+    for n in names:
+        if n.lower() not in seen:
+            seen.add(n.lower())
+            unique.append(n)
+    result["suggested_new"] = unique[:3]
+
+    return result

@@ -134,10 +134,12 @@ const app = createApp({
         genSelected.value = result.sentences.map(() => true);
         topicSuggestion.value = result.topic_suggestion || null;
 
-        // Pre-select matched topic
+        // Pre-select matched topics
         selectedGenTopics.value = [];
-        if (result.topic_suggestion?.matched_topic_id) {
-          selectedGenTopics.value.push(result.topic_suggestion.matched_topic_id);
+        if (result.topic_suggestion?.matched_topics) {
+          for (const mt of result.topic_suggestion.matched_topics) {
+            if (mt.score >= 0.3) selectedGenTopics.value.push(mt.id);
+          }
         }
 
         genStatus.value = `Done! ${result.sentences.length} sentences.`;
@@ -164,26 +166,30 @@ const app = createApp({
       });
       if (!toSave.length) return alert('Select at least one sentence.');
 
-      // Determine topic: use selected ones, or create new
-      let topicIds = selectedGenTopics.value.filter(t => t !== '__new__');
-      let newName = topicSuggestion.value?.suggested_topic_name || 'generated';
+      // Collect selected topics: existing IDs + create new ones
+      let topicIds = selectedGenTopics.value.filter(t => !t.startsWith('__new__'));
 
-      // Create new topic if needed
-      if (selectedGenTopics.value.includes('__new__')) {
-        const t = await api('POST', '/api/topics', { name: newName, description: '' });
-        topicIds.push(t.id);
-        await loadTopics();
+      // Create new topics if selected
+      for (const nt of selectedGenTopics.value) {
+        if (nt.startsWith('__new__')) {
+          const name = nt.replace('__new__', '');
+          const t = await api('POST', '/api/topics', { name, description: '' });
+          topicIds.push(t.id);
+        }
       }
 
+      await loadTopics();
+
       if (!topicIds.length && topics.value.length > 0) {
-        topicIds = [topics.value[0].id]; // fallback to first topic
+        topicIds = [topics.value[0].id];
       } else if (!topicIds.length) {
-        const t = await api('POST', '/api/topics', { name: newName, description: '' });
+        const name = topicSuggestion.value?.suggested_new?.[0] || 'generated';
+        const t = await api('POST', '/api/topics', { name, description: '' });
         topicIds = [t.id];
         await loadTopics();
       }
 
-      // Assign sentences to first selected topic
+      // Assign all sentences to first selected topic
       const finalData = toSave.map(s => ({ ...s, topic_id: topicIds[0] }));
       await api('POST', '/api/sentences/batch', { sentences: finalData });
 

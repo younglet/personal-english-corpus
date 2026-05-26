@@ -105,18 +105,18 @@
       <div v-if="genResults.length > 0" class="gen-results">
         <!-- Topic Suggestion -->
         <div v-if="topicSuggestion" class="topic-suggestion-box">
-          <div class="suggestion-header">
-            💡 <strong>Suggested Topics</strong>
-          </div>
+          <div class="suggestion-header">💡 <strong>Topic Suggestions</strong> — select which topics to assign</div>
           <div class="suggestion-list">
-            <label v-if="topicSuggestion.matched_topic_id" class="suggestion-item">
-              <input type="checkbox" v-model="selectedGenTopics" :value="topicSuggestion.matched_topic_id">
-              {{ getTopicName(topicSuggestion.matched_topic_id) }}
-              <span class="suggestion-tag">matched ({{ Math.round(topicSuggestion.match_confidence * 100) }}%)</span>
+            <!-- Matched existing topics -->
+            <label v-for="mt in topicSuggestion.matched_topics" :key="mt.id" class="suggestion-item">
+              <input type="checkbox" :value="mt.id" v-model="selectedGenTopics">
+              <span>{{ mt.name }}</span>
+              <span class="suggestion-tag">{{ Math.round(mt.score * 100) }}%</span>
             </label>
-            <label class="suggestion-item suggestion-new">
-              <input type="checkbox" v-model="selectedGenTopics" value="__new__">
-              🆕 Create "{{ topicSuggestion.suggested_topic_name }}"
+            <!-- New topic suggestions -->
+            <label v-for="(name, idx) in topicSuggestion.suggested_new" :key="'new_'+idx" class="suggestion-item suggestion-new">
+              <input type="checkbox" :value="'__new__'+name" v-model="selectedGenTopics">
+              <span>🆕 Create "{{ name }}"</span>
             </label>
           </div>
           <div class="suggestion-keywords">
