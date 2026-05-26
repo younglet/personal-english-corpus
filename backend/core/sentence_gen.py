@@ -14,7 +14,43 @@ class SentenceGenerator:
         if self.api_key:
             self.client = OpenAI(api_key=self.api_key, base_url=self.base_url)
 
-    # ── Strategy A: Paraphrase (same meaning, 4 variants) ──
+    # ── Annotation (post-processing) ──
+
+    ANNOTATE_PROMPT = """Add American English pronunciation annotations to this sentence:
+- **bold** the entire stressed word
+- UPPERCASE the stressed syllable within the bold word
+  Example: edu**CA**tion, **MI**crocontroller
+- Add ‿ between words that naturally link in speech (vowel-consonant connections)
+  Example: turns‿into, kind‿of
+- Add ₍t₎ ₍d₎ ₍k₎ ₍p₎ for unreleased stops at word boundaries before consonants
+  Example: produc₍t₎ design, rapi₍d₎ coding
+- Add / for thought group pauses
+  Example: First of all, / let me explain / how this works.
+
+Output ONLY the annotated sentence, nothing else.
+
+Sentence: {text}"""
+
+    def _annotate_text(self, text: str) -> str:
+        """Add pronunciation annotations to clean English text."""
+        if not self.client or len(text) < 10:
+            return text
+        try:
+            resp = self.client.chat.completions.create(
+                model=os.environ.get("LLM_MODEL", "deepseek-chat"),
+                messages=[{"role": "user", "content": self.ANNOTATE_PROMPT.format(text=text)}],
+                temperature=0.3,
+                max_tokens=500,
+            )
+            result = resp.choices[0].message.content.strip()
+            result = re.sub(r"^```\s*", "", result)
+            result = re.sub(r"\s*```$", "", result)
+            return result.strip('"').strip()
+        except Exception as e:
+            print(f"Annotation failed: {e}")
+            return text
+
+    # ── Strategy A: Paraphrase ──
 
     PARAPHRASE_PROMPT = """You are an American English coach. Rewrite this statement into 4 natural spoken English variants expressing the SAME meaning:
 
@@ -63,9 +99,10 @@ Statement: {source_text}"""
             for key, stype in [("long1", "paraphrase_long1"), ("long2", "paraphrase_long2")]:
                 raw = data.get(key, "")
                 if raw:
+                    annotated = self._annotate_text(raw) if self.client else raw
                     results.append({
                         "text_en": self._strip_annotations(raw),
-                        "text_annotated": raw,
+                        "text_annotated": annotated,
                         "source_type": stype,
                     })
 
@@ -75,9 +112,10 @@ Statement: {source_text}"""
                 if raw:
                     parts = [p.strip() for p in raw.split("|") if p.strip()]
                     for part in parts:
+                        annotated = self._annotate_text(part) if self.client else part
                         results.append({
                             "text_en": self._strip_annotations(part),
-                            "text_annotated": part,
+                            "text_annotated": annotated,
                             "source_type": stype,
                         })
 
@@ -178,9 +216,11 @@ Statement: {source_text}"""
             # Remove any markdown quotes or extra wrapping
             content = content.strip('"').strip()
 
+            clean = self._strip_annotations(content)
+            annotated = self._annotate_text(clean) if self.client else clean
             return {
-                "text_en": self._strip_annotations(content),
-                "text_annotated": content,
+                "text_en": clean,
+                "text_annotated": annotated,
                 "source_type": f"template_{pattern}",
             }
         except Exception as e:
@@ -217,12 +257,11 @@ Statement: {source_text}"""
         ]
 
     def _fallback_template(self, text: str, pattern: str) -> dict:
-        """Basic fallback template."""
         templates = {
-            "question": f"What is the main idea behind {text}?",
-            "negative": f"This isn't just about the surface — {text} goes deeper.",
-            "exclamation": f"How fascinating that {text}!",
-            "conditional": f"If we consider this carefully, {text}.",
+            "question": f"What is the key idea behind this topic?",
+            "negative": f"This goes beyond surface-level understanding.",
+            "exclamation": f"What an interesting and important topic!",
+            "conditional": f"If we examine this carefully, the implications are significant.",
         }
-        t = templates.get(pattern, text)
-        return {"text_en": t, "text_annotated": t, "source_type": f"template_{pattern}"}
+        t = templates.get(pattern, f"This is related to the core topic.")
+        return {"text_en": t, "text_annotated": "", "source_type": f"template_{pattern}"}
