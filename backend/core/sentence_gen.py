@@ -14,54 +14,25 @@ class SentenceGenerator:
         if self.api_key:
             self.client = OpenAI(api_key=self.api_key, base_url=self.base_url)
 
-    # ── Annotation (post-processing) ──
-
-    ANNOTATE_PROMPT = """Add American English pronunciation annotations to this sentence:
-- **bold** the entire stressed word
-- UPPERCASE the stressed syllable within the bold word
-  Example: edu**CA**tion, **MI**crocontroller
-- Add ‿ between words that naturally link in speech (vowel-consonant connections)
-  Example: turns‿into, kind‿of
-- Add ₍t₎ ₍d₎ ₍k₎ ₍p₎ for unreleased stops at word boundaries before consonants
-  Example: produc₍t₎ design, rapi₍d₎ coding
-- Add / for thought group pauses
-  Example: First of all, / let me explain / how this works.
-
-Output ONLY the annotated sentence, nothing else.
-
-Sentence: {text}"""
-
-    def _annotate_text(self, text: str) -> str:
-        """Add pronunciation annotations to clean English text."""
-        if not self.client or len(text) < 10:
-            return text
-        try:
-            resp = self.client.chat.completions.create(
-                model=os.environ.get("LLM_MODEL", "deepseek-chat"),
-                messages=[{"role": "user", "content": self.ANNOTATE_PROMPT.format(text=text)}],
-                temperature=0.3,
-                max_tokens=500,
-            )
-            result = resp.choices[0].message.content.strip()
-            result = re.sub(r"^```\s*", "", result)
-            result = re.sub(r"\s*```$", "", result)
-            return result.strip('"').strip()
-        except Exception as e:
-            print(f"Annotation failed: {e}")
-            return text
-
     # ── Strategy A: Paraphrase ──
 
-    PARAPHRASE_PROMPT = """You are an American English coach. Rewrite this statement into 4 natural spoken English variants expressing the SAME meaning:
+    PARAPHRASE_PROMPT = """You are an American English pronunciation coach.
 
-1. long1: complete formal explanatory sentence
-2. long2: conversational sentence from different angle
-3. short1: 2-3 short sentences (separate with |)
-4. short2: 2-3 different short sentences (separate with |)
+Rewrite this statement into 4 natural spoken English variants expressing the SAME meaning. Input may be Chinese — translate to English.
 
-Input may be Chinese — translate and express in English naturally.
-Output ONLY valid JSON:
-{{"long1":"...","long2":"...","short1":"...","short2":"..."}}
+For each sentence, ADD pronunciation annotations for spoken American English:
+- **BOLD** the entire stressed word and UPPERCASE the stressed syllable (e.g. **COM**puter, edu**CA**tion)
+- Add ‿ between words that naturally link in speech (e.g. kind‿of, turns‿into)
+- Add ₍t₎ ₍d₎ ₍k₎ ₍g₎ ₍p₎ ₍b₎ for unreleased stops at word-final position before consonant
+  (e.g. produc₍t₎ design, rapi₍d₎ coding)
+- Add / for thought group pauses (e.g. First of all, / let me explain)
+
+Output format (EXACTLY this, no JSON, no markdown):
+
+LONG1: <annotated sentence>
+LONG2: <annotated sentence>
+SHORT1: <part1> | <part2> | <part3>
+SHORT2: <part1> | <part2> | <part3>
 
 Topic: {topic_name}
 Statement: {source_text}"""
@@ -84,40 +55,35 @@ Statement: {source_text}"""
                 max_tokens=800,
             )
             content = resp.choices[0].message.content.strip()
-            # Aggressive JSON extraction
-            content = re.sub(r"^```(?:json)?\s*\n?", "", content)
-            content = re.sub(r"\n?\s*```$", "", content)
-            # Find the JSON object if wrapped in other text
-            m = re.search(r'\{[^{}]*"long1"[^{}]*\}', content, re.DOTALL)
-            if m:
-                content = m.group(0)
-            data = json.loads(content)
+            content = re.sub(r"^```[\s\S]*?\n", "", content)
+            content = re.sub(r"```$", "", content)
+
+            # Parse tagged format: LONG1: ... / SHORT1: ...
+            result_map = {}
+            for m in re.finditer(r'(LONG1|LONG2|SHORT1|SHORT2):\s*(.+?)(?=\n(?:LONG|SHORT)|$)', content, re.DOTALL):
+                result_map[m.group(1).lower()] = m.group(2).strip()
 
             results = []
-
-            # long1, long2
             for key, stype in [("long1", "paraphrase_long1"), ("long2", "paraphrase_long2")]:
-                raw = data.get(key, "")
+                raw = result_map.get(key, "")
                 if raw:
-                    annotated = self._annotate_text(raw) if self.client else raw
                     results.append({
                         "text_en": self._strip_annotations(raw),
-                        "text_annotated": annotated,
+                        "text_annotated": raw,
                         "source_type": stype,
                     })
-
-            # short1, short2 — split by " | "
             for key, stype in [("short1", "paraphrase_short1"), ("short2", "paraphrase_short2")]:
-                raw = data.get(key, "")
+                raw = result_map.get(key, "")
                 if raw:
-                    parts = [p.strip() for p in raw.split("|") if p.strip()]
-                    for part in parts:
-                        annotated = self._annotate_text(part) if self.client else part
-                        results.append({
-                            "text_en": self._strip_annotations(part),
-                            "text_annotated": annotated,
-                            "source_type": stype,
-                        })
+                    for part in raw.split("|"):
+                        part = part.strip()
+                        if part:
+                            results.append({
+                                "text_en": self._strip_annotations(part),
+                                "text_annotated": part,
+                                "source_type": stype,
+                            })
+            return results
 
             return results
         except Exception as e:
@@ -126,12 +92,14 @@ Statement: {source_text}"""
 
     # ── Strategy B: Template transform ──
 
-    TEMPLATE_PROMPT = """Rewrite into this sentence pattern while keeping the core meaning. Input may be Chinese — translate to English.
+    TEMPLATE_PROMPT = """Rewrite this into the given sentence pattern. Input may be Chinese — translate to English. Add pronunciation annotations:
+- **BOLD** the stressed word, UPPERCASE the stressed syllable
+- Add ‿ for linking, ₍t₎ ₍d₎ etc. for unreleased stops, / for thought groups
 
 Pattern: {pattern_name} ({pattern_desc})
 Example: {pattern_example}
 
-Output ONLY the sentence, no explanation.
+Output ONLY the annotated sentence, nothing else.
 
 Topic: {topic_name}
 Statement: {source_text}"""
@@ -217,10 +185,9 @@ Statement: {source_text}"""
             content = content.strip('"').strip()
 
             clean = self._strip_annotations(content)
-            annotated = self._annotate_text(clean) if self.client else clean
             return {
                 "text_en": clean,
-                "text_annotated": annotated,
+                "text_annotated": content,
                 "source_type": f"template_{pattern}",
             }
         except Exception as e:
@@ -236,12 +203,21 @@ Statement: {source_text}"""
     # ── Helpers ──
 
     def _strip_annotations(self, text: str) -> str:
-        """Remove pronunciation annotations for clean text."""
+        """Remove pronunciation annotations for clean TTS text."""
         text = re.sub(r"\*\*", "", text)
         text = re.sub(r"₍[a-z]₎", "", text)
         text = re.sub(r"‿", "", text)
         text = re.sub(r"\s*/\s*", ", ", text)
-        return re.sub(r"\s+", " ", text).strip()
+        text = re.sub(r"\s+", " ", text).strip()
+        # Normalize stress-induced uppercase: DEploy→Deploy, MICrocontroller→Microcontroller
+        words = []
+        for w in text.split():
+            if re.search(r'[A-Z]{2,}', w) and len(w) > 2:
+                w = w[0].upper() + w[1:].lower()
+            elif re.search(r'[a-z][A-Z]', w):
+                w = w[0].upper() + w[1:].lower()
+            words.append(w)
+        return " ".join(words)
 
     def _fallback_paraphrase(self, text: str) -> list[dict]:
         """Fallback when LLM unavailable."""
