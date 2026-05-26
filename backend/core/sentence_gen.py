@@ -16,30 +16,16 @@ class SentenceGenerator:
 
     # ── Strategy A: Paraphrase (same meaning, 4 variants) ──
 
-    PARAPHRASE_PROMPT = """You are an American English speaking coach.
+    PARAPHRASE_PROMPT = """You are an American English coach. Rewrite this statement into 4 natural spoken English variants expressing the SAME meaning:
 
-Given a statement about a specific topic, generate 4 natural spoken English variants
-that express the SAME core meaning in different ways:
+1. long1: complete formal explanatory sentence
+2. long2: conversational sentence from different angle
+3. short1: 2-3 short sentences (separate with |)
+4. short2: 2-3 different short sentences (separate with |)
 
-1. **long1**: A complete, formal, explanatory long sentence.
-2. **long2**: Another long sentence from a different angle, more conversational.
-3. **short1**: 2-3 short punchy sentences together.
-4. **short2**: 2-3 different short sentences from yet another angle.
-
-Rules:
-- All sentences must sound NATURAL in spoken American English.
-- Keep the core meaning but vary vocabulary, structure, and perspective.
-- For short variants, separate sentences with " | ".
-- Add pronunciation annotations: **bold** stressed words, UPPERCASE stressed syllables.
-  Example: "**WHALE** RObo**₍t₎** **‿** is **‿** a **CHI**nese **‿** edu**CA**tional **RO**botics **BRAND**"
-
-Output ONLY valid JSON, no markdown, no explanation:
-{{
-  "long1": "...",
-  "long2": "...",
-  "short1": "...|...|...",
-  "short2": "...|...|..."
-}}
+Input may be Chinese — translate and express in English naturally.
+Output ONLY valid JSON:
+{{"long1":"...","long2":"...","short1":"...","short2":"..."}}
 
 Topic: {topic_name}
 Statement: {source_text}"""
@@ -62,9 +48,13 @@ Statement: {source_text}"""
                 max_tokens=800,
             )
             content = resp.choices[0].message.content.strip()
-            # Strip markdown code fences
-            content = re.sub(r"^```(?:json)?\s*", "", content)
-            content = re.sub(r"\s*```$", "", content)
+            # Aggressive JSON extraction
+            content = re.sub(r"^```(?:json)?\s*\n?", "", content)
+            content = re.sub(r"\n?\s*```$", "", content)
+            # Find the JSON object if wrapped in other text
+            m = re.search(r'\{[^{}]*"long1"[^{}]*\}', content, re.DOTALL)
+            if m:
+                content = m.group(0)
             data = json.loads(content)
 
             results = []
@@ -98,18 +88,15 @@ Statement: {source_text}"""
 
     # ── Strategy B: Template transform ──
 
-    TEMPLATE_PROMPT = """You are an American English coach. Rewrite this statement
-into a specific sentence pattern while keeping the core meaning.
+    TEMPLATE_PROMPT = """Rewrite into this sentence pattern while keeping the core meaning. Input may be Chinese — translate to English.
 
 Pattern: {pattern_name} ({pattern_desc})
 Example: {pattern_example}
 
-Topic: {topic_name}
-Statement: {source_text}
+Output ONLY the sentence, no explanation.
 
-Output ONLY the rewritten sentence with pronunciation annotations
-(**bold** stressed words, UPPERCASE stressed syllables).
-No markdown, no explanation. Just the annotated sentence."""
+Topic: {topic_name}
+Statement: {source_text}"""
 
     PATTERNS = {
         "question": {
@@ -188,6 +175,8 @@ No markdown, no explanation. Just the annotated sentence."""
             content = resp.choices[0].message.content.strip()
             content = re.sub(r"^```\s*", "", content)
             content = re.sub(r"\s*```$", "", content)
+            # Remove any markdown quotes or extra wrapping
+            content = content.strip('"').strip()
 
             return {
                 "text_en": self._strip_annotations(content),
@@ -215,15 +204,15 @@ No markdown, no explanation. Just the annotated sentence."""
         return re.sub(r"\s+", " ", text).strip()
 
     def _fallback_paraphrase(self, text: str) -> list[dict]:
-        """Fallback when LLM unavailable — provide generic English templates."""
+        """Fallback when LLM unavailable."""
         return [
-            {"text_en": f"Let me explain this concept: {text}. It plays an important role in modern technology and education.",
+            {"text_en": f"This topic covers important concepts that are widely discussed in the field.",
              "text_annotated": "", "source_type": "paraphrase_long1"},
-            {"text_en": f"Here's another way to think about it — {text}. This approach has proven effective in real-world applications.",
+            {"text_en": f"From another perspective, this subject has significant implications for practitioners and learners alike.",
              "text_annotated": "", "source_type": "paraphrase_long2"},
-            {"text_en": f"This is a key idea. It matters because it solves a real problem. Many people find it useful.",
+            {"text_en": f"This is a key idea worth exploring. It connects to real-world applications. Understanding it makes a difference.",
              "text_annotated": "", "source_type": "paraphrase_short1"},
-            {"text_en": f"Think about this carefully. The impact is significant. Results speak for themselves.",
+            {"text_en": f"Think about this more deeply. The underlying principles are universal. Apply them and see results.",
              "text_annotated": "", "source_type": "paraphrase_short2"},
         ]
 

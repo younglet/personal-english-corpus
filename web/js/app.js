@@ -11,7 +11,7 @@ const app = createApp({
       { id: 'practice', icon: '🎧', label: 'Practice' },
       { id: 'search', icon: '🔍', label: 'Search' },
     ];
-    const currentTab = ref('corpus');
+    const currentTab = ref('generate');
     const topics = ref([]);
     const selectedTopic = ref(null);
     const sentences = ref([]);
