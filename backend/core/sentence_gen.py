@@ -34,12 +34,12 @@ Rules:
   Example: "**WHALE** RObo**₍t₎** **‿** is **‿** a **CHI**nese **‿** edu**CA**tional **RO**botics **BRAND**"
 
 Output ONLY valid JSON, no markdown, no explanation:
-{
+{{
   "long1": "...",
   "long2": "...",
   "short1": "...|...|...",
   "short2": "...|...|..."
-}
+}}
 
 Topic: {topic_name}
 Statement: {source_text}"""
@@ -56,7 +56,7 @@ Statement: {source_text}"""
 
         try:
             resp = self.client.chat.completions.create(
-                model=os.environ.get("LLM_MODEL", "gpt-4o-mini"),
+                model=os.environ.get("LLM_MODEL", "deepseek-chat"),
                 messages=[{"role": "user", "content": prompt}],
                 temperature=0.8,
                 max_tokens=800,
@@ -180,7 +180,7 @@ No markdown, no explanation. Just the annotated sentence."""
 
         try:
             resp = self.client.chat.completions.create(
-                model=os.environ.get("LLM_MODEL", "gpt-4o-mini"),
+                model=os.environ.get("LLM_MODEL", "deepseek-chat"),
                 messages=[{"role": "user", "content": prompt}],
                 temperature=0.8,
                 max_tokens=300,
@@ -215,11 +215,16 @@ No markdown, no explanation. Just the annotated sentence."""
         return re.sub(r"\s+", " ", text).strip()
 
     def _fallback_paraphrase(self, text: str) -> list[dict]:
-        """Basic fallback when LLM is unavailable."""
+        """Fallback when LLM unavailable — provide generic English templates."""
         return [
-            {"text_en": text, "text_annotated": text, "source_type": "paraphrase_long1"},
-            {"text_en": f"Let me explain: {text}", "text_annotated": f"Let me explain: {text}", "source_type": "paraphrase_long2"},
-            {"text_en": f"This is important. {text}", "text_annotated": f"This is important. {text}", "source_type": "paraphrase_short1"},
+            {"text_en": f"Let me explain this concept: {text}. It plays an important role in modern technology and education.",
+             "text_annotated": "", "source_type": "paraphrase_long1"},
+            {"text_en": f"Here's another way to think about it — {text}. This approach has proven effective in real-world applications.",
+             "text_annotated": "", "source_type": "paraphrase_long2"},
+            {"text_en": f"This is a key idea. It matters because it solves a real problem. Many people find it useful.",
+             "text_annotated": "", "source_type": "paraphrase_short1"},
+            {"text_en": f"Think about this carefully. The impact is significant. Results speak for themselves.",
+             "text_annotated": "", "source_type": "paraphrase_short2"},
         ]
 
     def _fallback_template(self, text: str, pattern: str) -> dict:

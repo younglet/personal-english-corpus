@@ -4,81 +4,156 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Personal English Corpus</title>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
 <div id="app">
   <!-- Sidebar -->
-  <aside id="sidebar">
-    <div class="logo">📚 My English Corpus</div>
+  <aside class="sidebar">
+    <div class="logo">📚 My Corpus</div>
     <nav>
-      <a href="#" data-tab="corpus" class="nav-item active">📖 Corpus</a>
-      <a href="#" data-tab="generate" class="nav-item">✨ Generate</a>
-      <a href="#" data-tab="practice" class="nav-item">🎧 Practice</a>
-      <a href="#" data-tab="search" class="nav-item">🔍 Search</a>
+      <a v-for="tab in tabs" :key="tab.id"
+         :class="['nav-item', { active: currentTab === tab.id }]"
+         @click="currentTab = tab.id">
+        {{ tab.icon }} {{ tab.label }}
+      </a>
     </nav>
     <div class="topic-section">
       <div class="topic-header">
         <h3>Topics</h3>
-        <button id="btn-new-topic" class="btn-sm">+ New</button>
+        <button class="btn-sm" @click="showTopicModal = true">+</button>
       </div>
-      <ul id="topic-list"></ul>
+      <ul class="topic-list">
+        <li v-for="t in topics" :key="t.id"
+            :class="{ active: selectedTopic === t.id }"
+            @click="selectTopic(t.id)">
+          <span>{{ t.name }}</span>
+          <span class="badge">{{ t.sentence_count }}</span>
+        </li>
+      </ul>
     </div>
-    <div class="stats-section" id="stats-bar">
-      <small>Loading stats...</small>
+    <div class="stats-bar" v-if="stats">
+      {{ stats.total_sentences }} sentences · {{ stats.total_practiced }} practiced
     </div>
   </aside>
 
   <!-- Main -->
-  <main id="main">
-    <!-- Corpus Tab -->
-    <section id="tab-corpus" class="tab-content active">
+  <main class="main">
+    <!-- ========== CORPUS TAB ========== -->
+    <section v-if="currentTab === 'corpus'" class="tab">
       <div class="tab-header">
-        <h2 id="corpus-title">All Sentences</h2>
+        <h2>{{ selectedTopicName || 'All Sentences' }}</h2>
         <div class="tab-actions">
-          <button id="btn-add-sentence" class="btn">+ Add Sentence</button>
+          <select v-model="ttsVoice" class="voice-select">
+            <option v-for="v in voices" :value="v.id">{{ v.name }}</option>
+          </select>
+          <button class="btn btn-primary" @click="showAddModal = true">+ Add Sentence</button>
         </div>
       </div>
-      <div id="sentence-list" class="sentence-list"></div>
+      <div v-if="sentences.length === 0" class="empty-state">
+        No sentences yet. Generate or add one!
+      </div>
+      <div v-for="s in sentences" :key="s.id" class="sentence-card">
+        <div class="sentence-body">
+          <div class="sentence-en">{{ s.text_en }}</div>
+          <div class="sentence-meta">
+            <span class="tag">{{ s.source_type }}</span>
+            <span class="mastery">{{ '⭐'.repeat(s.mastery) }}{{ '☆'.repeat(4 - s.mastery) }}</span>
+            <span>{{ s.practice_count }}x practiced</span>
+          </div>
+        </div>
+        <div class="sentence-actions">
+          <audio v-if="s.audio_path" controls :src="'/api/tts/audio/' + s.id" class="mini-audio"></audio>
+          <button v-else class="btn-sm" @click="generateTts(s.id)">🔊</button>
+          <button class="btn-sm btn-danger" @click="deleteSentence(s.id)">🗑</button>
+        </div>
+      </div>
     </section>
 
-    <!-- Generate Tab -->
-    <section id="tab-generate" class="tab-content">
+    <!-- ========== GENERATE TAB ========== -->
+    <section v-if="currentTab === 'generate'" class="tab">
       <div class="tab-header"><h2>Generate Sentences</h2></div>
       <div class="generate-form">
-        <label>Paste source material (Chinese or English)</label>
-        <textarea id="gen-source" rows="6" placeholder="Paste your text here... e.g. Whale Robot teaches children programming through hands-on assembly."></textarea>
+        <textarea v-model="genSource" rows="6"
+          placeholder="Paste your text here (Chinese or English)...&#10;e.g. Git is a version control system that tracks code changes."></textarea>
 
         <div class="form-row">
           <div class="form-group">
             <label>Mode</label>
-            <select id="gen-mode">
+            <select v-model="genMode" class="big-select">
               <option value="paraphrase">Strategy A: Paraphrase (4 variants)</option>
               <option value="template">Strategy B: Template Transform</option>
             </select>
           </div>
-          <div class="form-group" id="gen-pattern-group" style="display:none">
+          <div class="form-group" v-if="genMode === 'template'">
             <label>Pattern</label>
-            <select id="gen-pattern"></select>
+            <select v-model="genPattern" class="big-select">
+              <option v-for="(p, k) in patterns" :value="k">{{ p.name }} — {{ p.desc }}</option>
+            </select>
           </div>
         </div>
 
-        <button id="btn-generate" class="btn btn-primary">Generate</button>
-        <span id="gen-status"></span>
+        <button class="btn btn-primary btn-lg" @click="doGenerate" :disabled="genLoading">
+          {{ genLoading ? 'Generating...' : '✨ Generate' }}
+        </button>
+        <span v-if="genStatus" class="gen-status">{{ genStatus }}</span>
       </div>
 
-      <div id="gen-results" class="gen-results"></div>
+      <!-- Results -->
+      <div v-if="genResults.length > 0" class="gen-results">
+        <!-- Topic Suggestion -->
+        <div v-if="topicSuggestion" class="topic-suggestion-box">
+          <div class="suggestion-header">
+            💡 <strong>Suggested Topics</strong>
+          </div>
+          <div class="suggestion-list">
+            <label v-if="topicSuggestion.matched_topic_id" class="suggestion-item">
+              <input type="checkbox" v-model="selectedGenTopics" :value="topicSuggestion.matched_topic_id">
+              {{ getTopicName(topicSuggestion.matched_topic_id) }}
+              <span class="suggestion-tag">matched ({{ Math.round(topicSuggestion.match_confidence * 100) }}%)</span>
+            </label>
+            <label class="suggestion-item suggestion-new">
+              <input type="checkbox" v-model="selectedGenTopics" value="__new__">
+              🆕 Create "{{ topicSuggestion.suggested_topic_name }}"
+            </label>
+          </div>
+          <div class="suggestion-keywords">
+            Keywords: {{ topicSuggestion.keywords?.join(', ') }}
+          </div>
+        </div>
+
+        <!-- Generated Sentences -->
+        <div class="gen-controls">
+          <h3>Results ({{ genResults.length }})</h3>
+          <div>
+            <button class="btn-sm" @click="toggleAllGen(true)">Select All</button>
+            <button class="btn-sm" @click="toggleAllGen(false)">Deselect</button>
+            <button class="btn btn-primary" @click="saveGenToCorpus">💾 Save Selected</button>
+          </div>
+        </div>
+
+        <div v-for="(s, i) in genResults" :key="i" class="gen-card" :class="{ selected: genSelected[i] }">
+          <label class="gen-check">
+            <input type="checkbox" v-model="genSelected[i]">
+          </label>
+          <div class="gen-text">
+            <div class="gen-en">{{ s.text_en }}</div>
+            <div class="gen-meta">{{ s.source_type }}</div>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <!-- Practice Tab -->
-    <section id="tab-practice" class="tab-content">
+    <!-- ========== PRACTICE TAB ========== -->
+    <section v-if="currentTab === 'practice'" class="tab">
       <div class="tab-header"><h2>Practice</h2></div>
       <div class="practice-setup">
         <div class="form-row">
           <div class="form-group">
             <label>Mode</label>
-            <select id="practice-mode">
+            <select v-model="practiceMode" class="big-select">
               <option value="read">📖 Read Along</option>
               <option value="shadow">🎙️ Shadow</option>
               <option value="dictation">✍️ Dictation</option>
@@ -86,66 +161,135 @@
             </select>
           </div>
           <div class="form-group">
-            <label>Topic (empty = all)</label>
-            <select id="practice-topic">
+            <label>Topic</label>
+            <select v-model="practiceTopic" class="big-select">
               <option value="">All Topics</option>
+              <option v-for="t in topics" :value="t.id">{{ t.name }}</option>
             </select>
           </div>
           <div class="form-group">
             <label>Count</label>
-            <input type="number" id="practice-count" value="10" min="1" max="50">
+            <input type="number" v-model="practiceCount" class="big-select" min="1" max="50">
           </div>
         </div>
-        <button id="btn-practice-start" class="btn btn-primary">Start Practice</button>
+        <button class="btn btn-primary btn-lg" @click="startPractice">▶ Start Practice</button>
       </div>
-      <div id="practice-area" class="practice-area"></div>
+
+      <div v-if="practiceSession" class="practice-area">
+        <div class="practice-progress">
+          {{ practiceIndex + 1 }} / {{ practiceSentences.length }}
+        </div>
+        <div class="practice-card">
+          <!-- Read Mode -->
+          <template v-if="practiceMode === 'read'">
+            <div class="practice-sentence">{{ currentPractice.text_en }}</div>
+            <audio v-if="currentPractice.audio_path"
+              :src="'/api/tts/audio/' + currentPractice.id"
+              controls autoplay class="practice-audio"></audio>
+            <p v-else class="text-muted">No audio — generate TTS first</p>
+          </template>
+
+          <!-- Shadow Mode -->
+          <template v-if="practiceMode === 'shadow'">
+            <div class="practice-sentence" v-if="shadowReveal">{{ currentPractice.text_en }}</div>
+            <audio v-if="currentPractice.audio_path"
+              :src="'/api/tts/audio/' + currentPractice.id"
+              ref="shadowAudio" class="practice-audio"></audio>
+            <div class="practice-hint" v-if="!shadowReveal">Listen and repeat...</div>
+          </template>
+
+          <!-- Dictation Mode -->
+          <template v-if="practiceMode === 'dictation'">
+            <audio v-if="currentPractice.audio_path"
+              :src="'/api/tts/audio/' + currentPractice.id"
+              ref="dictAudio" class="practice-audio"></audio>
+            <input v-model="dictInput" class="dict-input"
+              placeholder="Type what you hear..." @keyup.enter="checkDictation">
+            <div v-if="dictResult" :class="['dict-result', dictResult.ok ? 'correct' : 'wrong']">
+              {{ dictResult.ok ? '✅' : '❌' }} {{ dictResult.text }}
+            </div>
+          </template>
+
+          <!-- Flashcard Mode -->
+          <template v-if="practiceMode === 'flashcard'">
+            <div class="flashcard-hint">{{ currentPractice.text_original || 'Topic: ' + getTopicName(currentPractice.topic_id) }}</div>
+            <div v-if="flashReveal" class="flashcard-answer">{{ currentPractice.text_en }}</div>
+            <div class="flashcard-rating" v-if="flashReveal">
+              <span>How well?</span>
+              <button v-for="r in [1,2,3,4]" :key="r" class="btn-sm" @click="rateFlashcard(r)">{{ r }}⭐</button>
+            </div>
+          </template>
+
+          <div class="practice-controls">
+            <button class="btn btn-primary btn-lg" @click="nextPractice">Next →</button>
+            <button v-if="practiceMode === 'shadow'" class="btn btn-lg" @click="shadowReveal = true">Show Text</button>
+            <button v-if="practiceMode === 'flashcard' && !flashReveal" class="btn btn-lg" @click="flashReveal = true">Flip</button>
+            <button v-if="practiceMode === 'dictation' && !dictResult" class="btn btn-lg" @click="dictResult = { ok: false, text: currentPractice.text_en }">Show Answer</button>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <!-- Search Tab -->
-    <section id="tab-search" class="tab-content">
+    <!-- ========== SEARCH TAB ========== -->
+    <section v-if="currentTab === 'search'" class="tab">
       <div class="tab-header"><h2>Search</h2></div>
       <div class="search-bar">
-        <input type="text" id="search-input" placeholder="Search your corpus...">
-        <button id="btn-search" class="btn btn-primary">Search</button>
+        <input v-model="searchQuery" class="big-input" placeholder="Search your corpus..." @keyup.enter="doSearch">
+        <button class="btn btn-primary btn-lg" @click="doSearch">🔍 Search</button>
       </div>
-      <div id="search-results" class="sentence-list"></div>
+      <div v-if="searchResults.length > 0" class="sentence-list">
+        <div v-for="s in searchResults" :key="s.id" class="sentence-card">
+          <div class="sentence-body">
+            <div class="sentence-en">{{ s.text_en }}</div>
+            <div class="sentence-meta">
+              <span class="tag">{{ s.source_type }}</span>
+              <span>{{ getTopicName(s.topic_id) }}</span>
+            </div>
+          </div>
+          <audio v-if="s.audio_path" controls :src="'/api/tts/audio/' + s.id" class="mini-audio"></audio>
+        </div>
+      </div>
+      <div v-else-if="searchQuery && searchResults.length === 0" class="empty-state">
+        No results for "{{ searchQuery }}"
+      </div>
     </section>
   </main>
-</div>
 
-<!-- Modal: Add Sentence -->
-<div id="modal-add" class="modal" style="display:none">
-  <div class="modal-content">
-    <h3>Add Sentence</h3>
-    <label>English Sentence</label>
-    <textarea id="add-text-en" rows="3" placeholder="Enter English sentence..."></textarea>
-    <label>Original text (optional)</label>
-    <input type="text" id="add-text-original" placeholder="Chinese or source text">
-    <label>Topic</label>
-    <select id="add-topic"></select>
-    <div class="modal-actions">
-      <button id="btn-add-confirm" class="btn btn-primary">Add</button>
-      <button id="btn-add-cancel" class="btn">Cancel</button>
+  <!-- MODAL: Add Sentence -->
+  <div v-if="showAddModal" class="modal-overlay" @click.self="showAddModal = false">
+    <div class="modal">
+      <h3>Add Sentence</h3>
+      <label>English</label>
+      <textarea v-model="addTextEn" rows="3" placeholder="Enter English sentence..."></textarea>
+      <label>Original (optional)</label>
+      <input v-model="addTextOrig" placeholder="Chinese or source">
+      <label>Topic</label>
+      <select v-model="addTopic" class="big-select">
+        <option v-for="t in topics" :value="t.id">{{ t.name }}</option>
+      </select>
+      <div class="modal-actions">
+        <button class="btn btn-primary btn-lg" @click="addSentence">Add</button>
+        <button class="btn btn-lg" @click="showAddModal = false">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: New Topic -->
+  <div v-if="showTopicModal" class="modal-overlay" @click.self="showTopicModal = false">
+    <div class="modal">
+      <h3>New Topic</h3>
+      <label>Name</label>
+      <input v-model="newTopicName" placeholder="e.g. Jetson Nano">
+      <label>Description</label>
+      <input v-model="newTopicDesc" placeholder="Brief description">
+      <div class="modal-actions">
+        <button class="btn btn-primary btn-lg" @click="createTopic">Create</button>
+        <button class="btn btn-lg" @click="showTopicModal = false">Cancel</button>
+      </div>
     </div>
   </div>
 </div>
 
-<!-- Modal: New Topic -->
-<div id="modal-topic" class="modal" style="display:none">
-  <div class="modal-content">
-    <h3>New Topic</h3>
-    <label>Topic Name</label>
-    <input type="text" id="topic-name" placeholder="e.g. Jetson Nano Debugging">
-    <label>Description (optional)</label>
-    <input type="text" id="topic-desc" placeholder="Brief description">
-    <div class="modal-actions">
-      <button id="btn-topic-confirm" class="btn btn-primary">Create</button>
-      <button id="btn-topic-cancel" class="btn">Cancel</button>
-    </div>
-  </div>
-</div>
-
-<script src="js/api.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
