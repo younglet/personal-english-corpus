@@ -1,5 +1,6 @@
 # Data
 corpus/data/*.db
+corpus/data/*.db-*
 corpus/audio/
 
 # Python

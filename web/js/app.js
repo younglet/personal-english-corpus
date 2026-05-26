@@ -307,6 +307,8 @@ const app = createApp({
       return text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
     }
 
+    const playingAudio = ref(null);
+
     function playAudio(sid) {
       if (playingAudio.value) {
         playingAudio.value.pause();

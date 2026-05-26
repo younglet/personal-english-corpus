@@ -165,7 +165,7 @@ textarea { resize: vertical; line-height: 1.6; }
   background: #f8fafc; border-radius: 6px; border: 1px solid #e2e8f0;
   white-space: pre-wrap;
 }
-.gen-en strong { color: #1e40af; }
+.gen-en strong { color: #1e40af; font-size: 1.15em; }
 .gen-meta { font-size: 12px; color: var(--text-secondary); }
 
 /* ── Practice ── */
@@ -189,7 +189,7 @@ textarea { resize: vertical; line-height: 1.6; }
   padding: 16px 24px; background: #f8fafc; border-radius: 8px;
   border: 1px solid #e2e8f0; white-space: pre-wrap;
 }
-.practice-sentence strong { color: #1e40af; font-weight: 700; }
+.practice-sentence strong { color: #1e40af; font-weight: 700; font-size: 1.15em; }
 .practice-hint { font-size: 20px; color: var(--text-secondary); margin-bottom: 20px; }
 .practice-audio { margin-bottom: 20px; }
 .practice-controls { display: flex; justify-content: center; gap: 16px; margin-top: 24px; flex-wrap: wrap; }
@@ -208,7 +208,7 @@ textarea { resize: vertical; line-height: 1.6; }
   background: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0;
   white-space: pre-wrap;
 }
-.flashcard-answer strong { color: #1e40af; font-weight: 700; }
+.flashcard-answer strong { color: #1e40af; font-weight: 700; font-size: 1.15em; }
 .flashcard-rating { display: flex; justify-content: center; gap: 10px; align-items: center; }
 
 /* ── Search ── */
@@ -248,4 +248,4 @@ textarea { resize: vertical; line-height: 1.6; }
   padding: 12px 16px; background: #f8fafc; border-radius: 6px;
   border: 1px solid #e2e8f0;
 }
-.sentence-en strong { color: #1e40af; }
+.sentence-en strong { color: #1e40af; font-size: 1.15em; }
